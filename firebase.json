@@ -1,37 +1,19 @@
 {
-  "flutter": {
-    "platforms": {
-      "android": {
-        "default": {
-          "projectId": "admonconjuntos",
-          "appId": "1:415340094294:android:bca63ce854017230366cf7",
-          "fileOutput": "android/app/google-services.json"
-        }
-      },
-      "dart": {
-        "lib/firebase_options.dart": {
-          "projectId": "admonconjuntos",
-          "configurations": {
-            "android": "1:415340094294:android:bca63ce854017230366cf7",
-            "ios": "1:415340094294:ios:7dcb9b11df276493366cf7",
-            "web": "1:415340094294:web:928ddaabb9e75c72366cf7"
-          }
-        }
-      },
-      "ios": {
-        "default": {
-          "projectId": "admonconjuntos",
-          "appId": "1:415340094294:ios:7dcb9b11df276493366cf7",
-          "uploadDebugSymbols": false,
-          "fileOutput": "ios/Runner/GoogleService-Info.plist"
-        }
-      },
-      "web": {
-        "default": {
-          "projectId": "admonconjuntos",
-          "appId": "1:415340094294:web:928ddaabb9e75c72366cf7"
-        }
-      }
-    }
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22"
+  },
+  "hosting": {
+    "target": "qa",
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [{"source": "**", "destination": "/index.html"}]
   }
 }

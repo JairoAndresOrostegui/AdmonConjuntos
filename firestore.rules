@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSystemAdmin() {
+      return signedIn() && request.auth.token.get('systemAdmin', false) == true;
+    }
+
+    function membership(communityId) {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId));
+    }
+
+    function isMember(communityId) {
+      return signedIn() &&
+        membership(communityId).data.active == true;
+    }
+
+    function hasRole(communityId, role) {
+      return isSystemAdmin() ||
+        (isMember(communityId) && role in membership(communityId).data.roles);
+    }
+
+    function isCommunityAdmin(communityId) {
+      return hasRole(communityId, 'community_admin');
+    }
+
+    function ownsFinancialDocument(communityId) {
+      return resource.data.get('debtorUid', '') == request.auth.uid ||
+        resource.data.get('payerUid', '') == request.auth.uid ||
+        resource.data.get('partyUid', '') == request.auth.uid ||
+        resource.data.get('propertyNodeId', '') in
+          membership(communityId).data.get('propertyNodeIds', []);
+    }
+
+    function validAuditCreate() {
+      return request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.action is string &&
+        request.resource.data.entityId is string &&
+        request.resource.data.createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isSystemAdmin());
+      allow create: if signedIn() && request.auth.uid == userId;
+      // Roles y membresías nunca se guardan en este documento.
+      allow update: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'phone', 'documentType', 'documentNumber',
+                    'photoUrl', 'updatedAt']);
+      allow delete: if false;
+
+      match /memberships/{communityId} {
+        allow read: if signedIn() && (request.auth.uid == userId ||
+          isCommunityAdmin(communityId));
+        allow write: if isSystemAdmin();
+      }
+
+      match /devices/{deviceId} {
+        allow read, create, update: if signedIn() && request.auth.uid == userId;
+        allow delete: if signedIn() && request.auth.uid == userId;
+      }
+
+      match /authEvents/{eventId} {
+        allow read: if signedIn() &&
+          (request.auth.uid == userId || isSystemAdmin());
+        allow create: if signedIn() && request.auth.uid == userId &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /communities/{communityId} {
+      allow read: if isMember(communityId) || isSystemAdmin();
+      allow create: if isSystemAdmin();
+      allow update: if isCommunityAdmin(communityId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'address', 'deedNumber', 'propertyNumber', 'taxId',
+          'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+
+      match /memberships/{userId} {
+        allow read: if isCommunityAdmin(communityId) ||
+          (signedIn() && request.auth.uid == userId && isMember(communityId));
+        allow write: if isSystemAdmin() || isCommunityAdmin(communityId);
+      }
+
+      match /propertyNodes/{nodeId} {
+        allow read: if isMember(communityId);
+        allow create: if isCommunityAdmin(communityId) &&
+          request.resource.data.createdBy == request.auth.uid &&
+          request.resource.data.active == true;
+        allow update: if isCommunityAdmin(communityId) &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'kind', 'code', 'parentId', 'isCommonArea', 'order',
+            'active', 'updatedAt', 'updatedBy'
+          ]);
+        allow delete: if false;
+      }
+
+      match /roles/{roleId} {
+        allow read: if isMember(communityId);
+        allow create, update: if isCommunityAdmin(communityId) &&
+          !(roleId in ['resident', 'owner', 'community_admin']);
+        allow delete: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isCommunityAdmin(communityId);
+        allow create: if isCommunityAdmin(communityId) && validAuditCreate();
+        allow update, delete: if false;
+      }
+
+      // Documentos contables: se corrigen con reversos o ajustes, no borrando.
+      match /charges/{chargeId} {
+        allow read: if isCommunityAdmin(communityId) ||
+          hasRole(communityId, 'board_member') ||
+          (isMember(communityId) && ownsFinancialDocument(communityId));
+        allow create: if isCommunityAdmin(communityId);
+        allow update: if isCommunityAdmin(communityId) &&
+          resource.data.status == 'draft' &&
+          request.resource.data.periodId == resource.data.periodId;
+        allow delete: if false;
+      }
+
+      match /payments/{paymentId} {
+        allow read: if isCommunityAdmin(communityId) ||
+          hasRole(communityId, 'board_member') ||
+          (isMember(communityId) && ownsFinancialDocument(communityId));
+        allow create: if isCommunityAdmin(communityId);
+        allow update: if isCommunityAdmin(communityId) &&
+          resource.data.status != 'approved' &&
+          request.resource.data.amount == resource.data.amount;
+        allow delete: if false;
+      }
+
+      match /ledgerEntries/{entryId} {
+        allow read: if isCommunityAdmin(communityId) ||
+          hasRole(communityId, 'board_member') ||
+          (isMember(communityId) && ownsFinancialDocument(communityId));
+        allow write: if false; // Solo Cloud Functions/Admin SDK.
+      }
+
+      match /accountingPeriods/{periodId} {
+        allow read: if isMember(communityId);
+        allow create: if isCommunityAdmin(communityId) &&
+          request.resource.data.status == 'open';
+        allow update: if isCommunityAdmin(communityId) &&
+          resource.data.status != 'closed';
+        allow delete: if false;
+      }
+
+      // Colecciones modulares. La autorización fina se añade con cada flujo.
+      match /organizations/{document=**} {
+        allow read: if isMember(communityId);
+        allow create, update: if isCommunityAdmin(communityId);
+        allow delete: if false;
+      }
+      match /meetings/{document=**} {
+        allow read: if isMember(communityId);
+        allow create, update: if isCommunityAdmin(communityId);
+        allow delete: if false;
+      }
+      match /events/{document=**} {
+        allow read: if isMember(communityId);
+        allow create, update: if isCommunityAdmin(communityId);
+        allow delete: if false;
+      }
+      match /inventory/{document=**} {
+        allow read: if isMember(communityId);
+        allow create, update: if isCommunityAdmin(communityId);
+        allow delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

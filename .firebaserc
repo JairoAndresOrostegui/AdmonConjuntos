@@ -1,5 +1,16 @@
 {
   "projects": {
-    "default": "admonconjuntos"
-  }
+    "default": "admonconjuntos",
+    "qa": "admonconjuntos"
+  },
+  "targets": {
+    "admonconjuntos": {
+      "hosting": {
+        "qa": [
+          "admonconjuntos-qa"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

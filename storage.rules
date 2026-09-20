@@ -1,0 +1,25 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function membership(communityId) {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/memberships/$(communityId));
+    }
+    function isMember(communityId) {
+      return signedIn() && membership(communityId).data.active == true;
+    }
+    function isAdmin(communityId) {
+      return isMember(communityId) &&
+        'community_admin' in membership(communityId).data.roles;
+    }
+
+    match /communities/{communityId}/{allPaths=**} {
+      allow read: if isMember(communityId);
+      allow write: if isAdmin(communityId) &&
+        request.resource.size < 15 * 1024 * 1024;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
