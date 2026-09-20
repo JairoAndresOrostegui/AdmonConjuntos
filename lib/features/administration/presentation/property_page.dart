@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../data/administration_repository.dart';
 import '../domain/administration_models.dart';
 import 'module_page.dart';
@@ -43,14 +44,37 @@ class PropertyPage extends StatelessWidget {
               return const Center(child: Text('El conjunto ya no existe.'));
             }
             return ListView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 40),
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.account_tree_outlined,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 15),
                     Expanded(
-                      child: Text(
-                        'Propiedad',
-                        style: Theme.of(context).textTheme.headlineMedium,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Propiedad',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Información legal y estructura física del conjunto.',
+                          ),
+                        ],
                       ),
                     ),
                     if (_canEdit)
@@ -61,9 +85,9 @@ class PropertyPage extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 22),
                 _CommunityDetails(community: community),
-                const SizedBox(height: 24),
+                const SizedBox(height: 30),
                 Row(
                   children: [
                     Expanded(
@@ -86,7 +110,7 @@ class PropertyPage extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 if (nodeSnapshot.data!.isEmpty)
                   const _EmptyTree()
                 else
@@ -202,14 +226,14 @@ class _CommunityDetails extends StatelessWidget {
     };
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Wrap(
-          spacing: 32,
-          runSpacing: 16,
+          spacing: 36,
+          runSpacing: 22,
           children: values.entries
               .map(
                 (entry) => SizedBox(
-                  width: 220,
+                  width: 230,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -217,8 +241,11 @@ class _CommunityDetails extends StatelessWidget {
                         entry.key,
                         style: Theme.of(context).textTheme.labelMedium,
                       ),
-                      const SizedBox(height: 3),
-                      Text(entry.value.isEmpty ? 'Sin registrar' : entry.value),
+                      const SizedBox(height: 6),
+                      Text(
+                        entry.value.isEmpty ? 'Sin registrar' : entry.value,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ],
                   ),
                 ),
@@ -252,7 +279,7 @@ class _PropertyTree extends StatelessWidget {
     final roots = children[null] ?? const <PropertyNode>[];
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: roots.isEmpty
             ? const Text(
                 'Hay divisiones sin un padre válido. Revisa la integridad de los datos.',
@@ -322,6 +349,12 @@ class _TreeNode extends StatelessWidget {
             : children.isEmpty
             ? Icons.home_outlined
             : Icons.apartment_outlined,
+      ),
+      iconColor: AppTheme.primary,
+      collapsedIconColor: AppTheme.textMuted,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      collapsedShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
       ),
       title: title,
       subtitle: Text(

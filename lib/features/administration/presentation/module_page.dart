@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../data/administration_repository.dart';
 import '../domain/administration_models.dart';
 
@@ -66,14 +67,52 @@ class ModuleRecordsView extends StatelessWidget {
     final fromCache =
         records.isNotEmpty && records.every((item) => item.fromCache);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 40),
       children: [
-        Text(
-          definition.label,
-          style: Theme.of(context).textTheme.headlineMedium,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppTheme.primarySoft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(_moduleIcon(definition.key), color: AppTheme.primary),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    definition.label,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(definition.description),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppTheme.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.border),
+              ),
+              child: Text(
+                '${records.length} registros',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        Text(definition.description),
         if (fromCache) ...[
           const SizedBox(height: 12),
           const MaterialBanner(
@@ -84,7 +123,7 @@ class ModuleRecordsView extends StatelessWidget {
             actions: [SizedBox.shrink()],
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         if (records.isEmpty)
           const _EmptyModule()
         else
@@ -138,24 +177,51 @@ class _RecordCard extends StatelessWidget {
         .toList();
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primarySurface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    _moduleIcon(moduleKey),
+                    color: AppTheme.primary,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
             if (moduleKey == 'users' && record.data['qrToken'] is String) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Center(
                 child: Semantics(
                   label: 'Código QR de $title',
                   child: QrImageView(
                     data: record.data['qrToken'] as String,
-                    size: 104,
+                    size: 112,
+                    backgroundColor: AppTheme.white,
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 10),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1),
+            ),
             for (final entry in fields)
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
@@ -163,7 +229,7 @@ class _RecordCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(
-                      width: 105,
+                      width: 112,
                       child: Text(
                         _labels[entry.key] ?? entry.key,
                         style: Theme.of(context).textTheme.labelMedium,
@@ -254,7 +320,19 @@ class ModuleErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_outlined, size: 56),
+              Container(
+                width: 76,
+                height: 76,
+                decoration: const BoxDecoration(
+                  color: AppTheme.primarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cloud_off_outlined,
+                  size: 34,
+                  color: AppTheme.primary,
+                ),
+              ),
               const SizedBox(height: 16),
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -270,6 +348,17 @@ class ModuleErrorView extends StatelessWidget {
     );
   }
 }
+
+IconData _moduleIcon(String key) => switch (key) {
+  'users' => Icons.people_outline_rounded,
+  'organization' => Icons.corporate_fare_outlined,
+  'finance' => Icons.account_balance_wallet_outlined,
+  'board' => Icons.groups_outlined,
+  'events' => Icons.event_outlined,
+  'inventory' => Icons.inventory_2_outlined,
+  'payments' => Icons.payments_outlined,
+  _ => Icons.widgets_outlined,
+};
 
 String friendlyFirebaseError(Object error) {
   final code = error is FirebaseException ? error.code : '';
